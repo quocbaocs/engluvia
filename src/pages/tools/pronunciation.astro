@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import LevelTabs from '../../components/LevelTabs.astro';
+import { asLevel, randomSentences } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const level = asLevel(Astro.url.searchParams.get('level')) ?? 'A1';
+const sentences = await randomSentences(Astro.locals.runtime.env as Env, level, 10);
+---
+<Base title="Pronunciation Practice" description="Listen to an English sentence, repeat it into your microphone and see how well it matches.">
+  <h1>Pronunciation Practice</h1>
+  <p>Listen, press the microphone and repeat. Needs Chrome, Edge or Safari, on HTTPS or localhost.</p>
+  <p class="hint">Your browser may send audio to its vendor for speech recognition.</p>
+  <LevelTabs base="/tools/pronunciation" current={level} />
+  {sentences.length === 0 && <p>No sentences at this level yet.</p>}
+  {sentences.map((s) => (
+    <div class="panel" data-target={s.text}>
+      <p><strong>{s.text}</strong></p>
+      <button type="button" class="ghost" data-speak={s.text}>▶ Hear it</button>
+      <button type="button" data-record>🎤 Speak</button>
+      <p data-feedback aria-live="polite"></p>
+    </div>
+  ))}
+  <script is:inline src="/js/speak.js" defer></script>
+  <script is:inline src="/js/tools.js" defer></script>
+</Base>

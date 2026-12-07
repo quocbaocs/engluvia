@@ -1,0 +1,44 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import type { Env } from '../../../lib/env';
+import { sectionsOf, type MockTest } from '../../../lib/mock';
+import { SKILLS, SKILL_LABEL } from '../../../lib/exams';
+const env = Astro.locals.runtime.env as Env;
+const test = await env.DB.prepare('SELECT * FROM mock_tests WHERE id = ?').bind(Number(Astro.params.id)).first<MockTest>();
+if (!test) return new Response('Not found', { status: 404 });
+const sections = await sectionsOf(env, test.id);
+const counts = new Map((await env.DB.prepare('SELECT section_id, COUNT(*) AS n FROM test_items WHERE section_id IN (SELECT id FROM test_sections WHERE test_id = ?) GROUP BY section_id').bind(test.id).all<{ section_id: number; n: number }>()).results.map((r) => [r.section_id, r.n]));
+---
+<Admin title={test.title}>
+  <h1>{test.title} <small>({test.exam}, {test.published ? 'published' : 'draft'})</small></h1>
+  <form class="panel" method="post" action="/api/admin/tests">
+    <input type="hidden" name="action" value="update" /><input type="hidden" name="id" value={test.id} />
+    <label>Title <input name="title" required maxlength="200" value={test.title} /></label>
+    <label>Description <textarea name="description" rows="2" maxlength="1000">{test.description ?? ''}</textarea></label>
+    <button>Save</button>
+  </form>
+  <table>
+    <thead><tr><th>Section</th><th>Skill</th><th>Minutes</th><th>Questions</th></tr></thead>
+    <tbody>{sections.map((s) => <tr><td><a href={`/admin/tests/section/${s.id}`}>{s.title}</a></td><td>{SKILL_LABEL[s.skill as keyof typeof SKILL_LABEL]}</td><td>{s.minutes}</td><td>{counts.get(s.id) ?? 0}</td></tr>)}</tbody>
+  </table>
+  <form class="panel" method="post" action="/api/admin/tests">
+    <h2>Add a section</h2>
+    <input type="hidden" name="action" value="add_section" /><input type="hidden" name="test_id" value={test.id} />
+    <div class="row">
+      <label>Skill <select name="skill">{SKILLS.map((s) => <option value={s}>{SKILL_LABEL[s]}</option>)}</select></label>
+      <label>Title <input name="title" required maxlength="100" /></label>
+      <label>Minutes <input type="number" name="minutes" min="1" max="180" value="30" /></label>
+    </div>
+    <button>Add</button>
+  </form>
+  <form method="post" action="/api/admin/tests">
+    <input type="hidden" name="action" value="publish" /><input type="hidden" name="id" value={test.id} />
+    <input type="hidden" name="published" value={test.published ? '0' : '1'} />
+    <button>{test.published ? 'Unpublish' : 'Publish'}</button>
+    {!test.published && <small> Every section needs at least one question.</small>}
+  </form>
+  <form method="post" action="/api/admin/tests">
+    <input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={test.id} />
+    <button class="danger">Delete this test and all attempts</button>
+  </form>
+</Admin>

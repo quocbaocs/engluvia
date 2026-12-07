@@ -1,0 +1,34 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { LEVELS, type Sentence } from '../../lib/data';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const { results } = await env.DB.prepare('SELECT * FROM sentences ORDER BY level, id DESC LIMIT 500').all<Sentence>();
+---
+<Admin title="Sentences">
+  <h1>Sentences</h1>
+  <p class="hint">Used by Sentence Builder and Pronunciation Practice.</p>
+  <form class="panel" method="post" action="/api/admin/sentences">
+    <div class="row">
+      <label>Sentence <input name="text" required maxlength="300" /></label>
+      <label>Level <select name="level">{LEVELS.map((l) => <option value={l}>{l}</option>)}</select></label>
+    </div>
+    <button>Add</button>
+  </form>
+  <table>
+    <thead><tr><th>Level</th><th>Sentence</th><th></th></tr></thead>
+    <tbody>
+      {results.map((s) => (
+        <tr>
+          <td>{s.level}</td><td>{s.text}</td>
+          <td>
+            <form method="post" action="/api/admin/sentences">
+              <input type="hidden" name="id" value={s.id} /><input type="hidden" name="action" value="delete" />
+              <button class="danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

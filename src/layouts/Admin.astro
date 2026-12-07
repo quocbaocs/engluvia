@@ -1,0 +1,43 @@
+---
+import '../styles/site.css';
+import { MESSAGES } from '../lib/guard';
+
+interface Props { title: string; bare?: boolean }
+const { title, bare = false } = Astro.props;
+const m = Astro.url.searchParams.get('m');
+const message = m ? MESSAGES[m] : null;
+const bad = m !== null && ['badpassword', 'badcode', 'locked', 'invalid'].includes(m);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} | Engluvia Admin</title>
+  </head>
+  <body>
+    {!bare && <header class="top admin">
+      <a class="logo" href="/admin">Eng<span>luvia</span> Admin</a>
+      <nav aria-label="Admin">
+        <a href="/admin/posts">Posts</a>
+        <a href="/admin/words">Vocabulary</a>
+        <a href="/admin/sentences">Sentences</a>
+        <a href="/admin/dialogues">Dialogues</a>
+        <a href="/admin/questions">Questions</a>
+        <a href="/admin/tests">Mock tests</a>
+        <a href="/admin/resources">Resources</a>
+        <a href="/admin/reviews">Marking</a>
+        <a href="/admin/menu">Menu</a>
+        <a href="/admin/log">Log</a>
+        <a href="/admin/security">Security</a>
+        <a href="/" target="_blank" rel="noopener">View site</a>
+      </nav>
+      <form method="post" action="/api/admin/logout"><button class="ghost" style="color:#fff;border-color:#4b6b62">Sign out</button></form>
+    </header>}
+    <main>
+      {message && <p class={`notice ${bad ? 'bad' : 'ok'}`}>{message}</p>}
+      <slot />
+    </main>
+  </body>
+</html>

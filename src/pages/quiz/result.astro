@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import { questionsByIds } from '../../lib/games';
+import { estimateLevel } from '../../lib/practice';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+if (Astro.request.method !== 'POST') return Astro.redirect('/quiz');
+const form = await Astro.request.formData();
+// At most 18 questions, numbers only.
+const ids = [...new Set(form.getAll('ids').map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 18);
+const asked = await questionsByIds(Astro.locals.runtime.env as Env, ids);
+const rows = asked.map((q) => {
+  const pick = String(form.get(`q${q.id}`) ?? '');
+  const options: Record<string, string> = { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d };
+  return { q, pick, options, right: pick === q.answer };
+});
+const score = rows.filter((r) => r.right).length;
+const mode = String(form.get('mode') ?? 'quiz');
+const estimate = mode === 'level' ? estimateLevel(rows.map((r) => r.q.level), rows.map((r) => r.right)) : null;
+const back = ({ level: '/practice/level-test', daily: '/practice/daily', ielts: '/practice/ielts', toefl: '/practice/toefl' } as Record<string, string>)[mode] ?? '/quiz';
+---
+<Base title="Quiz results" noindex>
+  <h1>You scored {score}/{rows.length}</h1>
+  {estimate && <div class="panel"><h2>Estimated level: {estimate}</h2><p class="hint">This is only an estimate from a few questions, not an official exam result.</p></div>}
+  {rows.map(({ q, pick, options, right }) => (
+    <div class="panel">
+      <p>{q.prompt}</p>
+      <p class={`notice ${right ? 'ok' : 'bad'}`}>Your answer: {options[pick] ?? '(blank)'}</p>
+      {!right && <p>Correct answer: <strong>{options[q.answer]}</strong></p>}
+      {q.explanation && <p class="hint">{q.explanation}</p>}
+    </div>
+  ))}
+  <p><a href={back}>Try another set →</a></p>
+</Base>

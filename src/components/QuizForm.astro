@@ -1,0 +1,25 @@
+---
+import type { Question } from '../lib/games';
+interface Props { questions: Question[]; mode: string }
+const { questions, mode } = Astro.props;
+---
+{questions.length === 0 && <p>No questions here yet.</p>}
+{questions.length > 0 && (
+  <form action="/quiz/result" method="post">
+    <input type="hidden" name="mode" value={mode} />
+    {questions.map((q, i) => (
+      <fieldset class="panel">
+        <legend>Question {i + 1}</legend>
+        <p>{q.prompt}</p>
+        <input type="hidden" name="ids" value={q.id} />
+        {(['A', 'B', 'C', 'D'] as const).map((key) => {
+          const text = q[`option_${key.toLowerCase()}` as 'option_a'];
+          return text && (
+            <label class="choice"><input type="radio" name={`q${q.id}`} value={key} /><span>{text}</span></label>
+          );
+        })}
+      </fieldset>
+    ))}
+    <button>Submit</button>
+  </form>
+)}

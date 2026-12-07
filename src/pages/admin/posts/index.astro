@@ -1,0 +1,32 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import StatusSelect from '../../../components/StatusSelect';
+import type { Env } from '../../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const { results } = await env.DB.prepare('SELECT id, slug, title, type, level, status, updated_at FROM posts ORDER BY updated_at DESC LIMIT 300')
+  .all<{ id: number; slug: string; title: string; type: string; level: string | null; status: string; updated_at: string }>();
+---
+<Admin title="Posts">
+  <h1>Posts</h1>
+  <p><a class="btn" href="/admin/posts/edit">New post</a></p>
+  <table>
+    <thead><tr><th>Title</th><th>Type</th><th>Level</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+    <tbody>
+      {results.map((p) => (
+        <tr>
+          <td><a href={`/admin/posts/edit?id=${p.id}`}>{p.title}</a><br /><span class="hint">{p.slug}</span></td>
+          <td>{p.type}</td>
+          <td>{p.level}</td>
+          <td><StatusSelect client:load id={p.id} status={p.status} /></td>
+          <td>{p.updated_at}</td>
+          <td>
+            <form method="post" action="/api/admin/posts">
+              <input type="hidden" name="id" value={p.id} /><input type="hidden" name="action" value="delete" />
+              <button class="danger" onclick="return confirm('Delete this post?')">Delete</button>
+            </form>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

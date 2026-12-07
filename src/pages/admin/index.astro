@@ -1,0 +1,25 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const n = (sql: string) => env.DB.prepare(sql).first<{ n: number }>().then((r) => r?.n ?? 0);
+const [posts, published, words] = await Promise.all([
+  n('SELECT COUNT(*) AS n FROM posts'),
+  n(`SELECT COUNT(*) AS n FROM posts WHERE status = 'PUBLISHED'`),
+  n('SELECT COUNT(*) AS n FROM words'),
+]);
+const { results: log } = await env.DB.prepare('SELECT at, admin, ip, action FROM audit ORDER BY id DESC LIMIT 15').all<{ at: string; admin: string | null; ip: string | null; action: string }>();
+---
+<Admin title="Dashboard">
+  <h1>Dashboard</h1>
+  <div class="grid">
+    <a class="card" href="/admin/posts"><h2>{posts}</h2><p>Posts ({published} published)</p></a>
+    <a class="card" href="/admin/words"><h2>{words}</h2><p>Words</p></a>
+    <a class="card" href="/admin/security"><h2>🔒</h2><p>Password and two-step sign-in</p></a>
+  </div>
+  <h2>Recent activity</h2>
+  <table>
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>IP</th><th>What</th></tr></thead>
+    <tbody>{log.map((l) => <tr><td>{l.at}</td><td>{l.admin}</td><td>{l.ip}</td><td>{l.action}</td></tr>)}</tbody>
+  </table>
+</Admin>

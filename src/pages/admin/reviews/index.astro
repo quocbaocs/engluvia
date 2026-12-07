@@ -1,0 +1,25 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import type { Env } from '../../../lib/env';
+import { when } from '../../../lib/mock';
+const env = Astro.locals.runtime.env as Env;
+const { results } = await env.DB.prepare(
+  `SELECT a.id, a.owner_token, a.finished_at, a.reviewed_at, t.title FROM test_attempts a JOIN mock_tests t ON t.id = a.test_id
+    WHERE a.finished_at IS NOT NULL ORDER BY a.reviewed_at IS NOT NULL, a.finished_at DESC LIMIT 200`,
+).all<{ id: number; owner_token: string; finished_at: number; reviewed_at: number | null; title: string }>();
+---
+<Admin title="Marking">
+  <h1>Finished attempts</h1>
+  <table>
+    <thead><tr><th>Test</th><th>Visitor</th><th>Finished</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {results.map((a) => (
+        <tr>
+          <td><a href={`/admin/reviews/${a.id}`}>{a.title}</a></td><td>Visitor {a.owner_token.slice(0, 6)}</td><td>{when(a.finished_at)}</td>
+          <td>{a.reviewed_at ? 'Marked' : 'Waiting'}</td>
+          <td><form method="post" action="/api/admin/tests"><input type="hidden" name="action" value="delete_attempt" /><input type="hidden" name="id" value={a.id} /><button class="danger">Delete</button></form></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

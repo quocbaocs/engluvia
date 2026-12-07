@@ -1,0 +1,9 @@
+---
+import Base from '../../layouts/Base.astro';
+import { KINDS } from '../../lib/resources';
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+---
+<Base title="Learning Resources" description="PDF worksheets, study guides, books, vocabulary lists and learning roadmaps for English learners.">
+  <h1>Learning resources</h1>
+  <div class="grid">{KINDS.map((k) => <a class="card" href={`/resources/${k.slug}`}><h3>{k.label}</h3></a>)}</div>
+</Base>

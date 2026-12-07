@@ -1,0 +1,53 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import type { Env } from '../../../../lib/env';
+import { itemsOf, ownAttempt, responsesByItem, sectionsOf, visitorOf, type MockTest } from '../../../../lib/mock';
+import { SKILL_LABEL, isCorrect, choiceMap, type Skill } from '../../../../lib/exams';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime.env as Env;
+const attempt = await ownAttempt(env, Astro.params.id, visitorOf(Astro.cookies));
+if (!attempt) return new Response('Not found', { status: 404 });
+if (attempt.finished_at === null) return Astro.redirect(`/mock/attempt/${attempt.id}`, 303);
+const test = await env.DB.prepare('SELECT * FROM mock_tests WHERE id = ?').bind(attempt.test_id).first<MockTest>();
+const answers = await responsesByItem(env, attempt.id);
+const sections = [];
+for (const s of await sectionsOf(env, attempt.test_id)) {
+  const items = await itemsOf(env, s.id);
+  const auto = items.filter((i) => i.type === 'CHOICE' || i.type === 'TEXT');
+  const right = auto.filter((i) => isCorrect(i.answer, answers.get(i.id)?.answer_text ?? null)).length;
+  sections.push({ s, items, auto: auto.length, right });
+}
+---
+<Base title="Mock test result" noindex={true}>
+  <h1>Result: {test?.title}</h1>
+  <p>{attempt.reviewed_at ? 'A teacher has marked your Writing and Speaking.' : 'Writing and Speaking are waiting for a teacher. Come back to this page later.'}</p>
+  {sections.map(({ s, items, auto, right }) => (
+    <section class="panel">
+      <h2>{SKILL_LABEL[s.skill as Skill] ?? s.skill}: {s.title}</h2>
+      {auto > 0 && <p><strong>{right} / {auto}</strong> correct</p>}
+      {items.map((item, n) => {
+        const r = answers.get(item.id);
+        return (
+          <div>
+            <p><strong>Q{n + 1}.</strong> <span class="pre">{item.prompt}</span></p>
+            {(item.type === 'CHOICE' || item.type === 'TEXT') && (
+              <p>
+                Your answer: {r?.answer_text ? (item.type === 'CHOICE' ? `${r.answer_text}. ${choiceMap(item.choices)[r.answer_text] ?? ''}` : r.answer_text) : <em>none</em>}
+                {isCorrect(item.answer, r?.answer_text ?? null) ? ' ✓' : ` ✗ (correct: ${item.answer})`}
+              </p>
+            )}
+            {item.type === 'ESSAY' && <p class="pre">{r?.answer_text ?? ''}</p>}
+            {item.type === 'SPEAK' && (r?.recording ? <audio controls preload="none" src={`/mock/recording/${r.id}`}></audio> : <p><em>No recording.</em></p>)}
+            {(item.type === 'ESSAY' || item.type === 'SPEAK') && (r?.mark || r?.feedback) && (
+              <p><strong>Mark:</strong> {r.mark} <br /><strong>Feedback:</strong> <span class="pre">{r.feedback}</span></p>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  ))}
+  <form method="post" action={`/mock/attempt/${attempt.id}/delete`}>
+    <button class="danger">Delete this attempt</button>
+  </form>
+</Base>

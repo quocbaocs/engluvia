@@ -1,0 +1,44 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { LEVELS, type Dialogue } from '../../lib/data';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const editId = Number(Astro.url.searchParams.get('edit')) || null;
+const edit = editId ? await env.DB.prepare('SELECT * FROM dialogues WHERE id = ?').bind(editId).first<Dialogue>() : null;
+const { results } = await env.DB.prepare('SELECT id, title, level FROM dialogues ORDER BY level, title').all<Pick<Dialogue, 'id' | 'title' | 'level'>>();
+const d = edit ?? ({ title: '', content: '', vocabulary: '', audio_url: '', level: 'A1' } as unknown as Dialogue);
+---
+<Admin title="Dialogues">
+  <h1>Dialogues</h1>
+  <form class="panel" method="post" action="/api/admin/dialogues" enctype="multipart/form-data">
+    <h2>{edit ? 'Edit dialogue' : 'Add a dialogue'}</h2>
+    {edit && <input type="hidden" name="id" value={edit.id} />}
+    <div class="row">
+      <label>Title <input name="title" required maxlength="200" value={d.title} /></label>
+      <label>Level <select name="level">{LEVELS.map((l) => <option value={l} selected={l === d.level}>{l}</option>)}</select></label>
+    </div>
+    <label>Content, one "Name: sentence" per line <textarea name="content" rows="8" required maxlength="5000">{d.content}</textarea></label>
+    <p class="hint">The voice (male or female) is guessed from the name. To choose it yourself, write "Alex (f): Hello" or "Sam (m): Hi".</p>
+    <label>Vocabulary table, one row per line <textarea name="vocabulary" rows="6" maxlength="3000" placeholder={'hiking = walking long distances in the countryside\nlake | /leɪk/ | a large area of water with land around it'}>{d.vocabulary ?? ''}</textarea></label>
+    <p class="hint">Write "word = meaning in English", or paste two columns from Word or Excel. If you leave this empty, words from the Vocabulary page that appear in the text are shown.</p>
+    <label>Audio link (leave empty to use text to speech) <input name="audio_url" maxlength="300" value={d.audio_url ?? ''} /></label>
+    <label>Upload audio (MP3, WAV, OGG, up to 10 MB) <input type="file" name="audio" accept=".mp3,.wav,.ogg,audio/*" /></label>
+    <button>{edit ? 'Update' : 'Add'}</button> {edit && <a href="/admin/dialogues">Cancel</a>}
+  </form>
+  <table>
+    <thead><tr><th>Title</th><th>Level</th><th></th></tr></thead>
+    <tbody>
+      {results.map((r) => (
+        <tr>
+          <td><a href={`/admin/dialogues?edit=${r.id}`}>{r.title}</a></td><td>{r.level}</td>
+          <td>
+            <form method="post" action="/api/admin/dialogues">
+              <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="delete" />
+              <button class="danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

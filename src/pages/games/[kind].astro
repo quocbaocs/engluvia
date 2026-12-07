@@ -1,0 +1,56 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LEVELS } from '../../lib/data';
+import { WORD_GAMES, bankCards, gameLevel, pickCards, pickPuzzles } from '../../lib/games';
+import type { Env } from '../../lib/env';
+
+// Every round is random, so it is never kept in a shared cache.
+Astro.response.headers.set('Cache-Control', 'no-store');
+const game = WORD_GAMES.find((g) => g.kind === Astro.params.kind);
+if (!game) return new Response('Not found', { status: 404 });
+const level = gameLevel(Astro.url.searchParams.get('level'));
+if (level === null) return new Response('Bad request', { status: 400 });
+
+const puzzles = level !== '' && game.kind === 'detective' ? pickPuzzles(level, game.words) : null;
+const cards = level !== '' && game.kind !== 'detective'
+  ? pickCards(level, game.words, await bankCards(Astro.locals.runtime.env as Env))
+  : null;
+---
+<Base title={game.title} description={game.rules} noindex={level !== ''}>
+  <link slot="head" rel="stylesheet" href="/css/games.css" />
+  <p><a href="/games">← All games</a></p>
+  <h1>{game.icon} {game.title}</h1>
+  <p class="hint">{game.rules}</p>
+
+  <form class="panel filters" action={`/games/${game.kind}`} method="get" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+    <label style="margin:0">Level
+      <select name="level">
+        <option value="ALL" selected={level === 'ALL'}>All levels (A1–C2)</option>
+        {LEVELS.map((l) => <option value={l} selected={l === level}>{l}</option>)}
+      </select>
+    </label>
+    <button>{level === '' ? 'Play' : 'New game'}</button>
+  </form>
+
+  {(cards || puzzles) && (
+    <section id="wordgame" data-kind={game.kind} data-level={level}>
+      {puzzles && (
+        <ul id="puzzles" hidden>
+          {puzzles.map((p) => (
+            <li data-sentence={p.sentence} data-wrong={p.wrong} data-original={p.original} data-right={p.right}
+                data-options={p.options.join('|')} data-why={p.why}></li>
+          ))}
+        </ul>
+      )}
+      {cards && (
+        <ul id="cards" hidden>
+          {cards.map((c) => <li data-word={c.word} data-meaning={c.meaning}></li>)}
+        </ul>
+      )}
+      <div class="hud" id="hud" aria-live="polite"></div>
+      <div class="panel" id="stage"></div>
+    </section>
+  )}
+  <noscript><p class="panel">The game needs JavaScript.</p></noscript>
+  <script is:inline src="/js/wordgames.js" defer></script>
+</Base>

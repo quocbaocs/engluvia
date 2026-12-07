@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import { LEVELS, asLevel, words } from '../lib/data';
+import type { Env } from '../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const level = asLevel(Astro.url.searchParams.get('level'));
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 60) || null;
+const list = await words(Astro.locals.runtime.env as Env, level, q);
+---
+<Base title="Vocabulary" description="English words by level with meanings and example sentences." noindex={q !== null}>
+  <h1>Vocabulary</h1>
+  <p><a href="/review">Word Review</a> <span id="review-count"></span></p>
+  <nav class="tabs" aria-label="Level">
+    <a href="/vocabulary" aria-current={level ? undefined : 'page'}>All</a>
+    {LEVELS.map((l) => <a href={`/vocabulary?level=${l}`} aria-current={level === l ? 'page' : undefined}>{l}</a>)}
+  </nav>
+  <form method="get" action="/vocabulary" class="row" style="align-items:end">
+    {level && <input type="hidden" name="level" value={level} />}
+    <label>Search <input name="q" value={q ?? ''} maxlength="60" /></label>
+    <div><button>Search</button></div>
+  </form>
+  {list.length === 0 && <p>No words found.</p>}
+  <table>
+    <thead><tr><th>Word</th><th>Meaning</th><th>Example</th><th>Level</th></tr></thead>
+    <tbody>
+      {list.map((w) => (
+        <tr id={`w${w.id}`}>
+          <td><strong>{w.term}</strong><br /><span class="hint">{w.phonetic} {w.pos}</span></td>
+          <td>{w.meaning}</td>
+          <td><em>{w.example}</em></td>
+          <td>{w.level} <button type="button" class="ghost" data-review-add data-id={w.id} data-term={w.term} data-phonetic={w.phonetic ?? ''} data-pos={w.pos ?? ''} data-meaning={w.meaning} data-example={w.example ?? ''} data-level={w.level ?? ''}>Add to review</button></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <script is:inline src="/js/review.js" defer></script>
+</Base>

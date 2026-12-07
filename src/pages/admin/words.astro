@@ -1,0 +1,43 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { LEVELS, type Word } from '../../lib/data';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const editId = Number(Astro.url.searchParams.get('edit')) || null;
+const edit = editId ? await env.DB.prepare('SELECT * FROM words WHERE id = ?').bind(editId).first<Word>() : null;
+const { results } = await env.DB.prepare('SELECT * FROM words ORDER BY id DESC LIMIT 300').all<Word>();
+const w = edit ?? ({ term: '', phonetic: '', pos: '', meaning: '', example: '', level: '', topic: '' } as unknown as Word);
+---
+<Admin title="Vocabulary">
+  <h1>Vocabulary</h1>
+  <form class="panel" method="post" action="/api/admin/words">
+    <h2>{edit ? 'Edit word' : 'Add a word'}</h2>
+    {edit && <input type="hidden" name="id" value={edit.id} />}
+    <div class="row">
+      <label>Word <input name="term" required maxlength="100" value={w.term} /></label>
+      <label>Phonetic <input name="phonetic" maxlength="100" value={w.phonetic ?? ''} /></label>
+      <label>Part of speech <input name="pos" maxlength="30" value={w.pos ?? ''} /></label>
+      <label>Level <select name="level"><option value="">None</option>{LEVELS.map((l) => <option value={l} selected={l === w.level}>{l}</option>)}</select></label>
+    </div>
+    <label>Meaning (in English) <input name="meaning" required maxlength="400" value={w.meaning} /></label>
+    <label>Example <input name="example" maxlength="400" value={w.example ?? ''} /></label>
+    <label>Topic <input name="topic" maxlength="60" value={w.topic ?? ''} /></label>
+    <button>Save</button> {edit && <a href="/admin/words">Cancel</a>}
+  </form>
+  <table>
+    <thead><tr><th>Word</th><th>Meaning</th><th>Level</th><th></th></tr></thead>
+    <tbody>
+      {results.map((r) => (
+        <tr>
+          <td><a href={`/admin/words?edit=${r.id}`}>{r.term}</a></td><td>{r.meaning}</td><td>{r.level}</td>
+          <td>
+            <form method="post" action="/api/admin/words">
+              <input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="delete" />
+              <button class="danger" onclick="return confirm('Delete this word?')">Delete</button>
+            </form>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

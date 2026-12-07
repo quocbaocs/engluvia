@@ -1,0 +1,26 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import type { Env } from '../../../lib/env';
+import type { MockTest } from '../../../lib/mock';
+const env = Astro.locals.runtime.env as Env;
+const { results } = await env.DB.prepare('SELECT * FROM mock_tests ORDER BY id DESC').all<MockTest>();
+---
+<Admin title="Mock tests">
+  <h1>Mock tests</h1>
+  <form class="panel" method="post" action="/api/admin/tests">
+    <h2>New test</h2>
+    <input type="hidden" name="action" value="create" />
+    <div class="row">
+      <label>Exam <select name="exam"><option>IELTS</option><option>TOEFL</option></select></label>
+      <label>Title <input name="title" required maxlength="200" /></label>
+    </div>
+    <label>Description <textarea name="description" rows="2" maxlength="1000"></textarea></label>
+    <p class="hint">The four standard sections are created for you, with their usual times. Add questions to each, then publish.</p>
+    <button>Create</button>
+  </form>
+  <table>
+    <thead><tr><th>Test</th><th>Exam</th><th>Status</th></tr></thead>
+    <tbody>{results.map((t) => <tr><td><a href={`/admin/tests/${t.id}`}>{t.title}</a></td><td>{t.exam}</td><td>{t.published ? 'Published' : 'Draft'}</td></tr>)}</tbody>
+  </table>
+  <p><a href="/admin/reviews">Attempts to mark</a></p>
+</Admin>

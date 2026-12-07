@@ -1,0 +1,32 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import type { Env } from '../../../lib/env';
+import { itemsOf, responsesByItem, sectionsOf, type Attempt } from '../../../lib/mock';
+const env = Astro.locals.runtime.env as Env;
+const attempt = await env.DB.prepare('SELECT * FROM test_attempts WHERE id = ? AND finished_at IS NOT NULL').bind(Number(Astro.params.id)).first<Attempt>();
+if (!attempt) return new Response('Not found', { status: 404 });
+const answers = await responsesByItem(env, attempt.id);
+const rows = [];
+for (const s of await sectionsOf(env, attempt.test_id)) {
+  for (const i of await itemsOf(env, s.id)) if (i.type === 'ESSAY' || i.type === 'SPEAK') rows.push({ s, i, r: answers.get(i.id) });
+}
+---
+<Admin title="Mark attempt">
+  <p><a href="/admin/reviews">← Back</a></p>
+  <h1>Attempt {attempt.id}</h1>
+  {rows.length === 0 && <p>This test has no Writing or Speaking questions to mark.</p>}
+  <form method="post" action="/api/admin/tests">
+    <input type="hidden" name="action" value="review" /><input type="hidden" name="id" value={attempt.id} />
+    {rows.map(({ s, i, r }) => (
+      <fieldset class="panel">
+        <legend>{s.title}</legend>
+        <p class="pre"><strong>{i.prompt}</strong></p>
+        {i.type === 'ESSAY' && <div class="pre">{r?.answer_text || <em>No answer.</em>}</div>}
+        {i.type === 'SPEAK' && (r?.recording ? <audio controls preload="none" src={`/mock/recording/${r.id}`}></audio> : <em>No recording.</em>)}
+        <label>Mark (for example "Band 6.5" or "18/30") <input name={`mark${i.id}`} maxlength="20" value={r?.mark ?? ''} /></label>
+        <label>Feedback <textarea name={`feedback${i.id}`} rows="4" maxlength="3000">{r?.feedback ?? ''}</textarea></label>
+      </fieldset>
+    ))}
+    <button>Save marks</button>
+  </form>
+</Admin>

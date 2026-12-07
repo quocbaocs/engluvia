@@ -1,0 +1,34 @@
+---
+import Base from '../../layouts/Base.astro';
+import QuizForm from '../../components/QuizForm.astro';
+import type { Question } from '../../lib/games';
+import type { Word } from '../../lib/data';
+import { dayNumber, seeded, shuffled } from '../../lib/practice';
+import type { Env } from '../../lib/env';
+Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=900');
+const env = Astro.locals.runtime.env as Env;
+const now = Math.floor(Date.now() / 1000);
+const seed = dayNumber(now);
+// The same set for everyone on the same day: sorted by id, then shuffled with the day as seed.
+const ids = (await env.DB.prepare(`SELECT id FROM questions WHERE grp = 'GENERAL' ORDER BY id`).all<{ id: number }>()).results.map((r) => r.id);
+const pick = shuffled(ids, seeded(seed)).slice(0, 5);
+const marks = pick.map(() => '?').join(',');
+const byId = new Map((pick.length ? (await env.DB.prepare(`SELECT * FROM questions WHERE id IN (${marks})`).bind(...pick).all<Question>()).results : []).map((q) => [q.id, q]));
+const questions = pick.map((id) => byId.get(id)!).filter(Boolean);
+const wordIds = (await env.DB.prepare('SELECT id FROM words ORDER BY id').all<{ id: number }>()).results.map((r) => r.id);
+const wordPick = shuffled(wordIds, seeded(seed + 1)).slice(0, 5);
+const wordMap = new Map((wordPick.length ? (await env.DB.prepare(`SELECT * FROM words WHERE id IN (${wordPick.map(() => '?').join(',')})`).bind(...wordPick).all<Word>()).results : []).map((w) => [w.id, w]));
+const dailyWords = wordPick.map((id) => wordMap.get(id)!).filter(Boolean);
+const label = new Date((now + 7 * 3600) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+---
+<Base title={`Daily Exercises, ${label}`} description="A new set of English exercises and words every day.">
+  <h1>Daily Exercises, {label}</h1>
+  {dailyWords.length > 0 && (
+    <div class="panel">
+      <h2>Words of the day</h2>
+      <ul>{dailyWords.map((w) => <li><strong>{w.term}</strong> ({w.level}): {w.meaning}</li>)}</ul>
+      <p><a href="/review">Add words to your review list →</a></p>
+    </div>
+  )}
+  <QuizForm questions={questions} mode="daily" />
+</Base>

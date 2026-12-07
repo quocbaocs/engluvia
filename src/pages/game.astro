@@ -1,0 +1,78 @@
+---
+import Base from '../layouts/Base.astro';
+import { LEVELS } from '../lib/data';
+import { gameLevel, pickQuestions } from '../lib/games';
+import type { Env } from '../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const level = gameLevel(Astro.url.searchParams.get('level'));
+if (level === null) return new Response('Bad request', { status: 400 });
+const count = Astro.url.searchParams.get('count') === '20' ? 20 : 15;
+const questions = level === '' ? null : await pickQuestions(Astro.locals.runtime.env as Env, level, count);
+---
+<Base title="Turtle Race: English Quiz Game" description="Answer English quiz questions against the clock and move your turtle to the flag." noindex={level !== ''}>
+  <link slot="head" rel="stylesheet" href="/css/games.css" />
+  <h1>🐢 Turtle Race</h1>
+  <p class="hint">Every correct answer moves your turtle forward. Reach the flag as fast as you can.</p>
+
+  <form class="panel filters" action="/game" method="get" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap">
+    <label style="margin:0">Level
+      <select name="level">
+        <option value="ALL" selected={level === 'ALL'}>All levels (A1–C2)</option>
+        {LEVELS.map((l) => <option value={l} selected={l === level}>{l}</option>)}
+      </select>
+    </label>
+    <label style="margin:0">Questions
+      <select name="count">
+        <option value="15" selected={count === 15}>15</option>
+        <option value="20" selected={count === 20}>20</option>
+      </select>
+    </label>
+    <button>{level === '' ? 'Choose' : 'New game'}</button>
+  </form>
+
+  {questions && questions.length === 0 && <p class="panel">There are no questions at this level yet.</p>}
+
+  {questions && questions.length > 0 && (
+    <section id="game" data-level={level}>
+      {questions.length < count && <p class="hint">Only {questions.length} questions are available for this choice.</p>}
+      <div class="hud">
+        <span>⏱ <strong id="clock">0</strong> s</span>
+        <span>✅ <strong id="score">0</strong> / <span>{questions.length}</span></span>
+        <span id="best"></span>
+      </div>
+      <div class="track" aria-hidden="true">
+        <div class="lane"><span id="turtle"><span class="shell">🐢</span></span></div>
+        <span class="flag">🏁</span>
+      </div>
+
+      <div class="panel narrow center" id="intro">
+        <button type="button" id="start">Start</button>
+        <p class="hint">Keys: A–D or 1–4 to answer, Enter for the next question.</p>
+      </div>
+
+      {questions.map((q, i) => (
+        <div class="panel q" data-answer={q.answer} hidden>
+          <small>Question {i + 1} of {questions.length} · {q.level}</small>
+          <h2>{q.prompt}</h2>
+          <div class="answers">
+            {(['A', 'B', 'C', 'D'] as const).map((key) => (
+              <button type="button" class="answer" data-key={key}>{key}. {q[`option_${key.toLowerCase()}` as 'option_a']}</button>
+            ))}
+          </div>
+          <p class="explain" hidden>{q.explanation}</p>
+          <button type="button" class="next" hidden>Next →</button>
+        </div>
+      ))}
+
+      <div class="panel center" id="done" hidden>
+        <h2 id="result"></h2>
+        <p id="summary"></p>
+        <button type="button" id="again">Play again</button>
+        <div id="mistakes"></div>
+      </div>
+    </section>
+  )}
+  <noscript><p class="panel">The game needs JavaScript.</p></noscript>
+  <script is:inline src="/js/game.js" defer></script>
+</Base>

@@ -1,0 +1,92 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { audit } from '../../lib/auth';
+import { LEVELS } from '../../lib/data';
+import type { Env } from '../../lib/env';
+import { clientIp } from '../../lib/auth';
+import { decode, parseQuestions } from '../../lib/question-csv';
+import type { Question } from '../../lib/games';
+
+const env = Astro.locals.runtime.env as Env;
+const MAX_FILE = 1024 * 1024;
+let importErrors: string[] = [];
+let importNote = '';
+
+// CSV import is handled here so the list of problem lines can be shown right away.
+if (Astro.request.method === 'POST') {
+  const file = (await Astro.request.formData()).get('file');
+  if (!(file instanceof File) || file.size === 0) importNote = 'Choose a CSV file.';
+  else if (file.size > MAX_FILE) importNote = 'The file is larger than 1 MB.';
+  else {
+    const { rows, errors } = parseQuestions(decode(new Uint8Array(await file.arrayBuffer())));
+    importErrors = errors.slice(0, 20);
+    let added = 0;
+    for (let i = 0; i < rows.length; i += 50) {
+      const results = await env.DB.batch(rows.slice(i, i + 50).map((r) => env.DB.prepare(
+        `INSERT INTO questions (prompt, option_a, option_b, option_c, option_d, answer, explanation, level, grp)
+         SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE NOT EXISTS (SELECT 1 FROM questions WHERE prompt = ?1 AND level = ?8)`,
+      ).bind(r.prompt, r.a, r.b, r.c, r.d, r.answer, r.explanation || null, r.level, r.group)));
+      added += results.reduce((n, x) => n + (x.meta.changes ?? 0), 0);
+    }
+    const skipped = rows.length - added;
+    importNote = `Imported ${added} questions` + (skipped ? `, ${skipped} skipped as duplicates` : '') + (errors.length ? `, ${errors.length} lines had problems.` : '.');
+    await audit(env, Astro.locals.admin!.username, clientIp(Astro.request), `Imported ${added} questions from CSV`);
+  }
+}
+
+const editId = Number(Astro.url.searchParams.get('edit')) || null;
+const edit = editId ? await env.DB.prepare('SELECT * FROM questions WHERE id = ?').bind(editId).first<Question>() : null;
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const SIZE = 30;
+const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM questions').first<{ n: number }>())?.n ?? 0;
+const { results } = await env.DB.prepare('SELECT id, prompt, answer, grp, level FROM questions ORDER BY id DESC LIMIT ? OFFSET ?')
+  .bind(SIZE, (page - 1) * SIZE).all<Pick<Question, 'id' | 'prompt' | 'answer' | 'grp' | 'level'>>();
+const pages = Math.max(1, Math.ceil(total / SIZE));
+const q = edit ?? ({ prompt: '', option_a: '', option_b: '', option_c: '', option_d: '', answer: 'A', explanation: '', level: 'A1', grp: 'GENERAL' } as Question);
+---
+<Admin title="Quiz questions">
+  <h1>Quiz questions</h1>
+  <form class="panel" method="post" action="/api/admin/questions">
+    {edit && <input type="hidden" name="id" value={edit.id} />}
+    <label>Question <input name="prompt" required maxlength="500" value={q.prompt} /></label>
+    <div class="row">
+      <label>Option A <input name="option_a" required maxlength="200" value={q.option_a} /></label>
+      <label>Option B <input name="option_b" required maxlength="200" value={q.option_b} /></label>
+    </div>
+    <div class="row">
+      <label>Option C <input name="option_c" maxlength="200" value={q.option_c} /></label>
+      <label>Option D <input name="option_d" maxlength="200" value={q.option_d} /></label>
+    </div>
+    <div class="row">
+      <label>Correct answer <select name="answer">{['A', 'B', 'C', 'D'].map((v) => <option value={v} selected={v === q.answer}>{v}</option>)}</select></label>
+      <label>Group <select name="grp">{['GENERAL', 'IELTS', 'TOEFL'].map((v) => <option value={v} selected={v === q.grp}>{v}</option>)}</select></label>
+      <label>Level <select name="level">{LEVELS.map((v) => <option value={v} selected={v === q.level}>{v}</option>)}</select></label>
+    </div>
+    <label>Explanation <input name="explanation" maxlength="500" value={q.explanation ?? ''} /></label>
+    <button>{edit ? 'Update' : 'Add'}</button> {edit && <a href="/admin/questions">Cancel</a>}
+  </form>
+
+  <form class="panel" method="post" action="/admin/questions" enctype="multipart/form-data">
+    <h2>Bulk import from CSV</h2>
+    <p class="hint">Columns: question, optionA, optionB, optionC, optionD, answer (A–D), explanation, level (A1–C2), group (GENERAL, IELTS or TOEFL). Excel files must be saved as CSV. Questions that already exist (same text and level) are skipped. <a href="/admin/questions-template.csv">Download a sample file</a></p>
+    <input type="file" name="file" accept=".csv,.txt" required /> <button>Import</button>
+  </form>
+  {importNote && <p class="notice ok">{importNote}</p>}
+  {importErrors.length > 0 && <div class="notice bad"><p>Lines that were not imported (first 20):</p>{importErrors.map((e) => <p>{e}</p>)}</div>}
+
+  <p class="hint">Questions in the bank: {total}</p>
+  <table>
+    <thead><tr><th>Question</th><th>Answer</th><th>Group</th><th>Level</th><th></th></tr></thead>
+    <tbody>{results.map((r) => (
+      <tr><td><a href={`/admin/questions?edit=${r.id}`}>{r.prompt}</a></td><td>{r.answer}</td><td>{r.grp}</td><td>{r.level}</td>
+        <td><form method="post" action="/api/admin/questions"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="delete" /><button class="danger">Delete</button></form></td></tr>
+    ))}</tbody>
+  </table>
+  {pages > 1 && (
+    <p class="pager">
+      {page > 1 && <a href={`/admin/questions?page=${page - 1}`}>← Previous</a>}
+      <span>Page {page}/{pages}</span>
+      {page < pages && <a href={`/admin/questions?page=${page + 1}`}>Next →</a>}
+    </p>
+  )}
+</Admin>

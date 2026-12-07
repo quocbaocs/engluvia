@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import type { Env } from '../../lib/env';
+import { LEVELS } from '../../lib/data';
+import { kindBySlug, type Resource } from '../../lib/resources';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const kind = kindBySlug(Astro.params.slug);
+if (!kind) return new Response('Not found', { status: 404 });
+const { results } = await (Astro.locals.runtime.env as Env).DB.prepare('SELECT * FROM resources WHERE kind = ? ORDER BY level, title').bind(kind.kind).all<Resource>();
+---
+<Base title={kind.label} description={`${kind.label} for English learners.`}>
+  <h1>{kind.label}</h1>
+  {kind.kind === 'VOCAB_LIST' && (
+    <div class="panel"><h2>Download the word lists (CSV)</h2>
+      <div class="tabs">{LEVELS.map((l) => <a href={`/resources/vocabulary.csv?level=${l}`}>{l}</a>)}</div></div>
+  )}
+  {results.length === 0 && <p>No resources yet.</p>}
+  {results.map((r) => (
+    <article class="panel" id={`r${r.id}`}>
+      <small>{r.level}</small>
+      <h2>{r.title}</h2>
+      {r.description && <p>{r.description}</p>}
+      {r.content_html && <details><summary>View content</summary><div class="article" set:html={r.content_html} /></details>}
+      {r.file_url && <p><a class="btn" href={r.file_url} target="_blank" rel="noopener noreferrer">Open document</a></p>}
+    </article>
+  ))}
+</Base>

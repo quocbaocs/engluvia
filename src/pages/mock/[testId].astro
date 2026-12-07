@@ -1,0 +1,50 @@
+---
+import Base from '../../layouts/Base.astro';
+import type { Env } from '../../lib/env';
+import { publishedTest, sectionsOf, visitorOf, when, type Attempt } from '../../lib/mock';
+import { SKILL_LABEL, type Skill } from '../../lib/exams';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime.env as Env;
+const test = await publishedTest(env, Astro.params.testId);
+if (!test) return new Response('Not found', { status: 404 });
+const sections = await sectionsOf(env, test.id);
+const visitor = visitorOf(Astro.cookies);
+const mine = visitor
+  ? (await env.DB.prepare('SELECT * FROM test_attempts WHERE owner_token = ? AND test_id = ? ORDER BY id DESC').bind(visitor, test.id).all<Attempt>()).results
+  : [];
+const open = mine.find((a) => a.finished_at === null);
+const e = Astro.url.searchParams.get('e');
+const total = sections.reduce((n, s) => n + s.minutes, 0);
+---
+<Base title={test.title} description={test.description ?? undefined} noindex={false}>
+  <h1>{test.title}</h1>
+  {e === 'limit' && <p class="notice bad">You have reached the limit of saved attempts. Delete an old one first.</p>}
+  {e === 'busy' && <p class="notice bad">Too many new attempts from your network. Try again in a few minutes.</p>}
+  <p>{test.description}</p>
+  <table class="table">
+    <thead><tr><th>Section</th><th>Time</th></tr></thead>
+    <tbody>
+      {sections.map((s) => <tr><td>{SKILL_LABEL[s.skill as Skill] ?? s.skill}: {s.title}</td><td>{s.minutes} min</td></tr>)}
+      <tr><td><strong>Total</strong></td><td><strong>{total} min</strong></td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>Each section starts only when you press Begin, and cannot be paused.</li>
+    <li>Listening audio can be played once.</li>
+    <li>Speaking needs a microphone. Your recordings are private.</li>
+    <li>Writing and Speaking are marked by a teacher, so their results may appear later.</li>
+    <li>Your attempts are linked to this browser (a cookie for 14 days).</li>
+  </ul>
+  <form method="post" action={`/mock/${test.id}/start`}>
+    <button>{open ? 'Continue your attempt' : 'Start the test'}</button>
+  </form>
+  {mine.filter((a) => a.finished_at !== null).length > 0 && (
+    <>
+      <h2>Your finished attempts</h2>
+      <ul>
+        {mine.filter((a) => a.finished_at !== null).map((a) => <li><a href={`/mock/attempt/${a.id}/result`}>{when(a.finished_at)}</a>{a.reviewed_at ? ' (marked)' : ' (waiting for marking)'}</li>)}
+      </ul>
+    </>
+  )}
+</Base>

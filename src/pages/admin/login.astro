@@ -1,0 +1,15 @@
+---
+import Admin from '../../layouts/Admin.astro';
+if (Astro.locals.admin && !Astro.locals.admin.pending) return Astro.redirect('/admin');
+const e = Astro.url.searchParams.get('e');
+---
+<Admin title="Sign in" bare>
+  <form class="panel narrow" method="post" action="/api/admin/login">
+    <h1>Admin sign in</h1>
+    {e === 'bad' && <p class="notice bad">Wrong username or password.</p>}
+    {e === 'locked' && <p class="notice bad">Too many failed attempts. Try again in 15 minutes.</p>}
+    <label>Username <input name="username" required autofocus autocomplete="username" maxlength="60" /></label>
+    <label>Password <input type="password" name="password" required autocomplete="current-password" maxlength="200" /></label>
+    <button>Sign in</button>
+  </form>
+</Admin>

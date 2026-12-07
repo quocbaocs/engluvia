@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import { clientIp, isBlocked, recordFailure } from '../lib/auth';
+import type { Env } from '../lib/env';
+import { cleanQuery, terms } from '../lib/search';
+import { searchSite } from '../lib/site-search';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime.env as Env;
+const q = cleanQuery(Astro.url.searchParams.get('q'));
+let hits: Awaited<ReturnType<typeof searchSite>> = [];
+let limited = false;
+if (terms(q).length) {
+  const key = `search:${clientIp(Astro.request)}`;
+  if (await isBlocked(env, key, 60)) limited = true;
+  else {
+    await recordFailure(env, key);
+    hits = await searchSite(env, q);
+  }
+}
+const GROUPS: [string, string][] = [['posts', 'Lessons and pages'], ['words', 'Words'], ['resources', 'Resources'], ['dialogues', 'Dialogues'], ['tests', 'Mock tests'], ['tools', 'Tools and games']];
+---
+<Base title={q ? `Search: ${q}` : 'Search'} noindex={true}>
+  <h1>Search</h1>
+  <form method="get" action="/search" class="row" style="align-items:end">
+    <label>Search the site <input type="search" name="q" value={q} maxlength="100" autofocus /></label>
+    <div><button>Search</button></div>
+  </form>
+  {limited && <p class="notice bad">Too many searches. Try again in a few minutes.</p>}
+  {q && !limited && terms(q).length === 0 && <p>Type at least two letters.</p>}
+  {q && !limited && terms(q).length > 0 && hits.length === 0 && <p>Nothing found for "{q}".</p>}
+  {GROUPS.map(([group, title]) => {
+    const rows = hits.filter((h) => h.group === group);
+    return rows.length > 0 && (
+      <section>
+        <h2>{title}</h2>
+        {rows.map((h) => (
+          <p class="hit">
+            <a href={h.url}><strong>{h.title}</strong></a> <small>{h.label}</small><br />
+            {h.snippet.map((s) => (s.hit ? <mark>{s.text}</mark> : s.text))}
+          </p>
+        ))}
+      </section>
+    );
+  })}
+</Base>

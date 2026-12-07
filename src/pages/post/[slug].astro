@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import { publishedPost, sectionSlug, typeLabel } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const post = await publishedPost(Astro.locals.runtime.env as Env, Astro.params.slug ?? '');
+if (!post || post.type === 'PAGE') return new Response('Not found', { status: 404 });
+const origin = Astro.url.origin;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: post.title,
+  description: post.summary ?? undefined,
+  datePublished: post.created_at.replace(' ', 'T') + 'Z',
+  dateModified: post.updated_at.replace(' ', 'T') + 'Z',
+  image: post.image ? new URL(post.image, origin).toString() : undefined,
+  mainEntityOfPage: `${origin}/post/${post.slug}`,
+  publisher: { '@type': 'Organization', name: 'Engluvia' },
+};
+---
+<Base title={post.title} description={post.summary ?? undefined} jsonLd={jsonLd} image={post.image}>
+  <p class="hint"><a href={`/learn/${sectionSlug(post.type)}`}>{typeLabel(post.type)}</a>{post.level && <> · <span class="badge">{post.level}</span></>}</p>
+  <h1>{post.title}</h1>
+  {post.image && <img src={post.image} alt="" style="max-width:100%;height:auto" />}
+  <div class="article" set:html={post.body_html} />
+</Base>

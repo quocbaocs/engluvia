@@ -1,0 +1,37 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 60);
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const SIZE = 50;
+const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+const where = `(?1 = '' OR action LIKE ?2 ESCAPE '\\' OR admin LIKE ?2 ESCAPE '\\' OR ip LIKE ?2 ESCAPE '\\')`;
+const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit WHERE ${where}`).bind(q, like).first<{ n: number }>())?.n ?? 0;
+const { results } = await env.DB.prepare(`SELECT at, admin, ip, action FROM audit WHERE ${where} ORDER BY id DESC LIMIT ?3 OFFSET ?4`)
+  .bind(q, like, SIZE, (page - 1) * SIZE).all<{ at: string; admin: string | null; ip: string | null; action: string }>();
+const pages = Math.max(1, Math.ceil(total / SIZE));
+const link = (p: number) => `/admin/log?page=${p}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+---
+<Admin title="Activity log">
+  <h1>Activity log</h1>
+  <form method="get" action="/admin/log" class="row" style="align-items:end">
+    <label>Search <input name="q" value={q} maxlength="60" placeholder="action, admin or address" /></label>
+    <div><button>Search</button></div>
+  </form>
+  <p class="hint">{total} entries. Sign-ins, failed attempts, content changes and security changes are recorded.</p>
+  <table>
+    <thead><tr><th>Time (UTC)</th><th>Admin</th><th>Address</th><th>Action</th></tr></thead>
+    <tbody>{results.map((r) => <tr><td>{r.at}</td><td>{r.admin ?? '-'}</td><td>{r.ip ?? '-'}</td><td>{r.action}</td></tr>)}</tbody>
+  </table>
+  {pages > 1 && (
+    <p class="pager">
+      {page > 1 && <a href={link(page - 1)}>← Newer</a>}
+      <span>Page {page}/{pages}</span>
+      {page < pages && <a href={link(page + 1)}>Older →</a>}
+    </p>
+  )}
+  <form method="post" action="/api/admin/log">
+    <button class="danger">Delete entries older than 90 days</button>
+  </form>
+</Admin>

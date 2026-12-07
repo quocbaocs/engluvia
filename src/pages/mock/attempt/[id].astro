@@ -1,0 +1,85 @@
+---
+import Base from '../../../layouts/Base.astro';
+import type { Env } from '../../../lib/env';
+import { advance, itemsOf, ownAttempt, responsesByItem, sectionsOf, visitorOf } from '../../../lib/mock';
+import { SKILL_LABEL, choiceMap, nowSeconds, secondsLeft, GRACE_SECONDS, type Skill } from '../../../lib/exams';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime.env as Env;
+const attempt = await ownAttempt(env, Astro.params.id, visitorOf(Astro.cookies));
+if (!attempt) return new Response('Not found', { status: 404 });
+if (attempt.finished_at !== null) return Astro.redirect(`/mock/attempt/${attempt.id}/result`, 303);
+
+const sections = await sectionsOf(env, attempt.test_id);
+const section = sections[attempt.section_index];
+if (!section) { await advance(env, attempt, sections.length); return Astro.redirect(`/mock/attempt/${attempt.id}`, 303); }
+const total = section.minutes * 60;
+const left = attempt.section_started_at === null ? total : secondsLeft(attempt.section_started_at, section.minutes, nowSeconds());
+// Time ran out while the visitor was away: close the section.
+if (attempt.section_started_at !== null && secondsLeft(attempt.section_started_at, section.minutes, nowSeconds() - GRACE_SECONDS) === 0) {
+  await advance(env, attempt, sections.length);
+  return Astro.redirect(`/mock/attempt/${attempt.id}`, 303);
+}
+const started = attempt.section_started_at !== null;
+const items = started ? await itemsOf(env, section.id) : [];
+const answers = started ? await responsesByItem(env, attempt.id) : new Map();
+const label = SKILL_LABEL[section.skill as Skill] ?? section.skill;
+---
+<Base title={`${label} | Mock test`} noindex={true}>
+  <h1>{label}: {section.title}</h1>
+  <p>Section {attempt.section_index + 1} of {sections.length}, {section.minutes} minutes.</p>
+  {!started && (
+    <div class="panel">
+      {section.instructions && <p class="pre">{section.instructions}</p>}
+      <p>The clock starts when you press Begin.</p>
+      <form method="post" action={`/mock/attempt/${attempt.id}/begin`}>
+        <input type="hidden" name="index" value={attempt.section_index} />
+        <button>Begin {label}</button>
+      </form>
+    </div>
+  )}
+  {started && (
+    <form id="exam" method="post" action={`/mock/attempt/${attempt.id}/submit`} data-seconds={left} data-save={`/mock/attempt/${attempt.id}/save`} data-key={`${attempt.id}-${attempt.section_index}`}>
+      <div class="clock"><span id="clock">--:--</span><span class="hint" id="save-state">Saved</span></div>
+      <input type="hidden" name="index" value={attempt.section_index} />
+      {section.instructions && <p class="pre">{section.instructions}</p>}
+      {section.audio_url && (
+        <p>
+          <button type="button" data-once>▶ Play the audio (once only)</button>
+          <audio src={section.audio_url} preload="auto"></audio>
+        </p>
+      )}
+      {section.passage_html && <div class="panel passage" set:html={section.passage_html} />}
+      {items.map((item, n) => {
+        const saved = answers.get(item.id);
+        return (
+          <fieldset class="panel">
+            <legend>Question {n + 1}</legend>
+            {item.image_url && <p><img src={item.image_url} alt="" style="max-width:100%" /></p>}
+            {item.audio_url && <p><button type="button" data-once>▶ Play (once only)</button><audio src={item.audio_url} preload="auto"></audio></p>}
+            <p class="pre">{item.prompt}</p>
+            {item.type === 'CHOICE' && Object.entries(choiceMap(item.choices)).map(([key, text]) => (
+              <label class="choice"><input type="radio" name={`i${item.id}`} value={key} checked={saved?.answer_text === key} /> {key}. {text}</label>
+            ))}
+            {item.type === 'TEXT' && <input name={`i${item.id}`} maxlength="200" autocomplete="off" value={saved?.answer_text ?? ''} />}
+            {item.type === 'ESSAY' && (
+              <div>
+                <textarea class="essay" name={`i${item.id}`} rows="12" maxlength="12000" data-min={item.min_words}>{saved?.answer_text ?? ''}</textarea>
+                <small data-words></small>
+              </div>
+            )}
+            {item.type === 'SPEAK' && (
+              <div class="speaking" data-prep={item.prep_seconds} data-speak-time={item.speak_seconds} data-url={`/mock/attempt/${attempt.id}/record/${item.id}`}>
+                <p><small>Preparation: {item.prep_seconds}s. Speaking: up to {item.speak_seconds}s.</small></p>
+                <button type="button" data-start>🎤 Record</button>
+                <span data-status>{saved?.recording ? 'A recording is saved. You can record again.' : ''}</span>
+              </div>
+            )}
+          </fieldset>
+        );
+      })}
+      <button>Finish this section</button>
+    </form>
+  )}
+  <script is:inline src="/js/exam.js" defer></script>
+</Base>

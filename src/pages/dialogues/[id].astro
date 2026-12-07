@@ -1,0 +1,67 @@
+---
+import Base from '../../layouts/Base.astro';
+import { parseLines, vocabulary, type Entry } from '../../lib/dialogue-text';
+import type { Dialogue, Word } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const env = Astro.locals.runtime.env as Env;
+const id = Number(Astro.params.id);
+const dialogue = Number.isInteger(id) ? await env.DB.prepare('SELECT * FROM dialogues WHERE id = ?').bind(id).first<Dialogue>() : null;
+if (!dialogue) return new Response('Not found', { status: 404 });
+
+const lines = parseLines(dialogue.content);
+const bank: Entry[] = (await env.DB.prepare('SELECT term, phonetic, meaning FROM words').all<Pick<Word, 'term' | 'phonetic' | 'meaning'>>())
+  .results.map((w) => ({ term: w.term, phonetic: w.phonetic ?? '', meaning: w.meaning }));
+const words = vocabulary(dialogue.vocabulary, lines.map((l) => l.text).join('\n'), bank);
+const audio = dialogue.audio_url && /^(\/uploads\/[\w.-]+|https:\/\/[^\s"'<>]+)$/.test(dialogue.audio_url) ? dialogue.audio_url : null;
+---
+<Base title={dialogue.title} description={`Read and listen to the dialogue "${dialogue.title}" (${dialogue.level}) with male and female voices.`}>
+  <div class="panel">
+    <h1>{dialogue.title}</h1>
+    {audio && <audio controls src={audio}></audio>}
+    <div class="filters">
+      <button type="button" data-play-all>▶ Read aloud</button>
+      <button type="button" class="ghost" data-stop>■ Stop</button>
+    </div>
+    {lines.map((line) => (
+      <p class="line" data-line={line.text} data-speaker={line.speaker} data-gender={line.gender}>
+        <button type="button" class="link" data-play-line aria-label="Play this line">🔊</button>
+        {line.speaker !== '' && (
+          <strong>
+            {line.gender === 'female' && <span title="Female voice">👩</span>}
+            {line.gender === 'male' && <span title="Male voice">👨</span>}
+            <span>{line.speaker}:</span>
+          </strong>
+        )}
+        {' '}<span>{line.text}</span>
+      </p>
+    ))}
+    <p class="hint">Voices come from your device, so they sound different on each phone or computer.</p>
+  </div>
+  {words.length > 0 && (
+    <section class="panel">
+      <h2>{dialogue.level ? `${dialogue.level} words to remember` : 'Words to remember'}</h2>
+      <div class="table">
+        <table class="words">
+          <thead><tr><th scope="col">Word</th><th scope="col">Meaning</th></tr></thead>
+          <tbody>
+            {words.map((v) => (
+              <tr>
+                <td>
+                  <button type="button" class="link" data-speak={v.term} aria-label="Pronounce">🔊</button>
+                  <span>{v.term}</span>
+                  {v.phonetic && <em class="hint"> {v.phonetic}</em>}
+                </td>
+                <td>{v.meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+  <p><a href={`/dialogues?level=${dialogue.level}`}>← All dialogues</a></p>
+  <script is:inline src="/js/speak.js" defer></script>
+  <script is:inline src="/js/dialogue.js" defer></script>
+</Base>

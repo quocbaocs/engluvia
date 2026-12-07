@@ -1,0 +1,42 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { menu } from '../../lib/data';
+import type { Env } from '../../lib/env';
+const items = await menu(Astro.locals.runtime.env as Env);
+---
+<Admin title="Menu">
+  <h1>Menu</h1>
+  <form class="panel" method="post" action="/api/admin/menu">
+    <h2>Add a menu item</h2>
+    <div class="row">
+      <label>Label <input name="label" required maxlength="40" /></label>
+      <label>Address <input name="url" required maxlength="200" placeholder="/learn/grammar" /></label>
+      <label>Order <input name="position" type="number" min="0" max="999" value="10" /></label>
+    </div>
+    <button>Add</button>
+  </form>
+  <table>
+    <thead><tr><th>Order</th><th>Label</th><th>Address</th><th></th></tr></thead>
+    <tbody>
+      {items.map((i) => (
+        <tr>
+          <td colspan="3">
+            <form method="post" action="/api/admin/menu" class="row" style="align-items:center">
+              <input type="hidden" name="id" value={i.id} />
+              <input name="position" type="number" min="0" max="999" value={i.position} aria-label="Order" style="max-width:90px" />
+              <input name="label" required maxlength="40" value={i.label} aria-label="Label" />
+              <input name="url" required maxlength="200" value={i.url} aria-label="Address" />
+              <button>Save</button>
+            </form>
+          </td>
+          <td>
+            <form method="post" action="/api/admin/menu">
+              <input type="hidden" name="id" value={i.id} /><input type="hidden" name="action" value="delete" />
+              <button class="danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Admin>

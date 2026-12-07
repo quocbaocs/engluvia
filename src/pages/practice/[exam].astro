@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+import QuizForm from '../../components/QuizForm.astro';
+import type { Question } from '../../lib/games';
+import type { Env } from '../../lib/env';
+import type { MockTest } from '../../lib/mock';
+Astro.response.headers.set('Cache-Control', 'no-store');
+const exam = (Astro.params.exam ?? '').toUpperCase();
+if (exam !== 'IELTS' && exam !== 'TOEFL') return new Response('Not found', { status: 404 });
+const env = Astro.locals.runtime.env as Env;
+const questions = (await env.DB.prepare('SELECT * FROM questions WHERE grp = ? ORDER BY RANDOM() LIMIT 10').bind(exam).all<Question>()).results;
+const tests = (await env.DB.prepare('SELECT * FROM mock_tests WHERE exam = ? AND published = 1 ORDER BY title').bind(exam).all<MockTest>()).results;
+---
+<Base title={`${exam} Practice`} description={`Original ${exam} practice questions and timed mock tests.`}>
+  <h1>{exam} Practice</h1>
+  <p class="hint">Original practice questions. Engluvia is not affiliated with the organisers of the {exam} test.</p>
+  {tests.length > 0 && (
+    <div class="panel"><h2>Timed mock tests</h2>
+      <ul>{tests.map((t) => <li><a href={`/mock/${t.id}`}>{t.title}</a></li>)}</ul></div>
+  )}
+  <QuizForm questions={questions} mode={exam.toLowerCase()} />
+</Base>

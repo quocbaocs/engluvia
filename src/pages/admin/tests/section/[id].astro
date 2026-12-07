@@ -1,0 +1,67 @@
+---
+import Admin from '../../../../layouts/Admin.astro';
+import type { Env } from '../../../../lib/env';
+import { itemsOf, type Section, type Item } from '../../../../lib/mock';
+import { ITEM_TYPES, TYPE_LABEL } from '../../../../lib/exams';
+const env = Astro.locals.runtime.env as Env;
+const section = await env.DB.prepare('SELECT * FROM test_sections WHERE id = ?').bind(Number(Astro.params.id)).first<Section>();
+if (!section) return new Response('Not found', { status: 404 });
+const items = await itemsOf(env, section.id);
+const editId = Number(Astro.url.searchParams.get('edit')) || 0;
+const edit = items.find((i) => i.id === editId);
+const q = edit ?? ({ type: 'CHOICE', prompt: '', choices: '', answer: '', sort_order: items.length, prep_seconds: 15, speak_seconds: 60, min_words: 0, audio_url: '', image_url: '' } as unknown as Item);
+---
+<Admin title={section.title}>
+  <p><a href={`/admin/tests/${section.test_id}`}>← Back to the test</a></p>
+  <h1>{section.title}</h1>
+  <form class="panel" method="post" action="/api/admin/tests" enctype="multipart/form-data">
+    <input type="hidden" name="action" value="save_section" /><input type="hidden" name="id" value={section.id} />
+    <div class="row">
+      <label>Title <input name="title" required maxlength="100" value={section.title} /></label>
+      <label>Minutes <input type="number" name="minutes" min="1" max="180" value={section.minutes} /></label>
+      <label>Order <input type="number" name="sort_order" min="0" max="99" value={section.sort_order} /></label>
+    </div>
+    <label>Instructions <textarea name="instructions" rows="3" maxlength="3000">{section.instructions ?? ''}</textarea></label>
+    <label>Reading passage (Markdown) <textarea name="passage_md" rows="10" maxlength="30000">{section.passage_md ?? ''}</textarea></label>
+    <label>Listening audio link <input name="audio_url" maxlength="300" value={section.audio_url ?? ''} /></label>
+    <label>Upload audio (MP3, WAV, OGG, up to 10 MB) <input type="file" name="audio" accept=".mp3,.wav,.ogg,audio/*" /></label>
+    <button>Save section</button>
+  </form>
+
+  <h2>Questions</h2>
+  <table>
+    <thead><tr><th>#</th><th>Type</th><th>Question</th><th></th></tr></thead>
+    <tbody>
+      {items.map((i, n) => (
+        <tr>
+          <td>{n + 1}</td><td>{TYPE_LABEL[i.type as keyof typeof TYPE_LABEL]}</td>
+          <td><a href={`/admin/tests/section/${section.id}?edit=${i.id}`}>{i.prompt.slice(0, 80)}</a></td>
+          <td><form method="post" action="/api/admin/tests"><input type="hidden" name="action" value="delete_item" /><input type="hidden" name="id" value={i.id} /><button class="danger">Delete</button></form></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+
+  <form class="panel" method="post" action="/api/admin/tests" enctype="multipart/form-data">
+    <h2>{edit ? 'Edit question' : 'Add a question'}</h2>
+    <input type="hidden" name="action" value="save_item" /><input type="hidden" name="section_id" value={section.id} />
+    {edit && <input type="hidden" name="id" value={edit.id} />}
+    <div class="row">
+      <label>Type <select name="type">{ITEM_TYPES.map((t) => <option value={t} selected={t === q.type}>{TYPE_LABEL[t]}</option>)}</select></label>
+      <label>Order <input type="number" name="sort_order" min="0" max="999" value={q.sort_order} /></label>
+    </div>
+    <label>Question text <textarea name="prompt" rows="4" required maxlength="4000">{q.prompt}</textarea></label>
+    <label>Choices (multiple choice only, one per line; they become A, B, C...) <textarea name="choices" rows="4" maxlength="2000">{q.choices ?? ''}</textarea></label>
+    <label>Correct answer (a letter for multiple choice; for typed answers separate alternatives with |) <input name="answer" maxlength="300" value={q.answer ?? ''} /></label>
+    <div class="row">
+      <label>Minimum words (writing) <input type="number" name="min_words" min="0" max="2000" value={q.min_words} /></label>
+      <label>Preparation seconds (speaking) <input type="number" name="prep_seconds" min="0" max="600" value={q.prep_seconds} /></label>
+      <label>Speaking seconds <input type="number" name="speak_seconds" min="0" max="600" value={q.speak_seconds} /></label>
+    </div>
+    <label>Image link <input name="image_url" maxlength="300" value={q.image_url ?? ''} /></label>
+    <label>Upload image <input type="file" name="image" accept="image/*" /></label>
+    <label>Audio link <input name="audio_url" maxlength="300" value={q.audio_url ?? ''} /></label>
+    <label>Upload audio <input type="file" name="audio" accept="audio/*" /></label>
+    <button>{edit ? 'Update' : 'Add'}</button> {edit && <a href={`/admin/tests/section/${section.id}`}>Cancel</a>}
+  </form>
+</Admin>

@@ -1,0 +1,60 @@
+---
+import '../styles/site.css';
+import { menu } from '../lib/data';
+import type { Env } from '../lib/env';
+import { counts } from '../lib/visitors';
+import { paypal, image } from '../lib/donate';
+
+interface Props { title: string; description?: string; jsonLd?: object; noindex?: boolean; image?: string | null }
+const { title, description = 'Learn English with clear lessons, vocabulary and practice.', jsonLd, noindex = false, image = null } = Astro.props;
+const env = Astro.locals.runtime.env as Env;
+const items = await menu(env);
+const visitors = await counts(env, Math.floor(Date.now() / 1000));
+const donate = !!(paypal(env.DONATE_PAYPAL) || image(env.DONATE_QR));
+const origin = Astro.url.origin;
+const canonical = new URL(Astro.url.pathname, origin).toString();
+const full = title === 'Engluvia' ? title : `${title} | Engluvia`;
+const picture = image ? new URL(image, origin).toString() : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:site_name" content="Engluvia" />
+    <meta property="og:title" content={full} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    {picture && <meta property="og:image" content={picture} />}
+    <meta name="twitter:card" content={picture ? 'summary_large_image' : 'summary'} />
+    <slot name="head" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+  </head>
+  <body>
+    <header class="top">
+      <a class="logo" href="/">Eng<span>luvia</span></a>
+      <nav aria-label="Main">
+        {items.map((item) => <a href={item.url}>{item.label}</a>)}
+      </nav>
+      <form class="search" method="get" action="/search" role="search">
+        <input type="search" name="q" maxlength="100" placeholder="Search" aria-label="Search the site" />
+      </form>
+    </header>
+    <main><slot /></main>
+    <footer>
+      <p>© {new Date().getFullYear()} Engluvia · <a href="/page/privacy-policy">Privacy Policy</a> · <a href="/page/terms-of-use">Terms of Use</a></p>
+      {donate && <p><a class="btn" href="/donate">💙 Donate</a></p>}
+      {visitors && (
+        <p class="visitors">
+          <span title="Visitors active in the last 5 minutes">🟢 Online now: <strong>{visitors.online}</strong></span>{' '}
+          <span title="Each visitor is counted once a day">👣 Total visitors: <strong>{visitors.total.toLocaleString('en-US')}</strong></span>
+        </p>
+      )}
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+---
+import Admin from '../../layouts/Admin.astro';
+if (!Astro.locals.admin?.pending) return Astro.redirect('/admin');
+const e = Astro.url.searchParams.get('e');
+---
+<Admin title="Enter code" bare>
+  <form class="panel narrow" method="post" action="/api/admin/code">
+    <h1>Enter your code</h1>
+    {e === 'bad' && <p class="notice bad">That code is not correct.</p>}
+    {e === 'locked' && <p class="notice bad">Too many wrong codes. Try again in 15 minutes.</p>}
+    <p>Open your authenticator app and type the 6-digit code for Engluvia.</p>
+    <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required autofocus /></label>
+    <button>Continue</button>
+  </form>
+  <form class="panel narrow" method="post" action="/api/admin/logout"><button class="ghost">Cancel and sign out</button></form>
+</Admin>

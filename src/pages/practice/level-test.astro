@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+import QuizForm from '../../components/QuizForm.astro';
+import { LEVELS } from '../../lib/data';
+import { quizQuestions } from '../../lib/games';
+import type { Env } from '../../lib/env';
+Astro.response.headers.set('Cache-Control', 'no-store');
+const env = Astro.locals.runtime.env as Env;
+const questions = (await Promise.all(LEVELS.map((l) => quizQuestions(env, l, 3)))).flat();
+---
+<Base title="English Level Test" description="Estimate your English level from A1 to C2 with 18 multiple-choice questions.">
+  <h1>English Level Test</h1>
+  <p class="hint">This is only an estimate from a few questions, not an official exam result.</p>
+  <QuizForm questions={questions} mode="level" />
+</Base>

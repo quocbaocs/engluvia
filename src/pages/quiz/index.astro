@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+import QuizForm from '../../components/QuizForm.astro';
+import LevelTabs from '../../components/LevelTabs.astro';
+import { asLevel } from '../../lib/data';
+import { quizQuestions } from '../../lib/games';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const level = asLevel(Astro.url.searchParams.get('level')) ?? 'A1';
+const questions = await quizQuestions(Astro.locals.runtime.env as Env, level, 10);
+---
+<Base title="English Quiz" description="Free English quiz with ten multiple-choice questions at your level (A1 to C2) and an explanation for every answer.">
+  <h1>English Quiz</h1>
+  <LevelTabs base="/quiz" current={level} />
+  <QuizForm questions={questions} mode="quiz" />
+</Base>

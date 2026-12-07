@@ -1,0 +1,19 @@
+name = "engluvia"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "./dist"
+
+# Donate page: set a PayPal link and/or a QR picture, then deploy. Empty = no Donate button.
+[vars]
+DONATE_PAYPAL = ""
+DONATE_QR = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "engluvia"
+database_id = "REPLACE_WITH_YOUR_D1_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "engluvia-uploads"

@@ -1,0 +1,21 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import type { Env } from '../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM admins').first<{ n: number }>();
+if (!count || count.n > 0) return new Response('Not found', { status: 404 });
+const e = Astro.url.searchParams.get('e');
+---
+<Admin title="First-time setup" bare>
+  <form class="panel narrow" method="post" action="/api/admin/setup">
+    <h1>Create the admin</h1>
+    {e === 'token' && <p class="notice bad">The setup token is not correct.</p>}
+    {e === 'invalid' && <p class="notice bad">Username: 3-60 letters, digits, . _ -. Password: at least 10 characters.</p>}
+    {e === 'locked' && <p class="notice bad">Too many attempts. Try again in 15 minutes.</p>}
+    <label>Setup token <input type="password" name="token" required autocomplete="off" /></label>
+    <label>Username <input name="username" required maxlength="60" autocomplete="username" /></label>
+    <label>Password (10+ characters) <input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password" /></label>
+    <button>Create admin</button>
+    <p class="hint">This page disappears once an admin exists.</p>
+  </form>
+</Admin>

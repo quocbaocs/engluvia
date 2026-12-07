@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import LevelTabs from '../../components/LevelTabs.astro';
+import { asLevel, randomWords } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const level = asLevel(Astro.url.searchParams.get('level'));
+const words = await randomWords(Astro.locals.runtime.env as Env, level, 20);
+---
+<Base title="Vocabulary Trainer" description="Read the definition and type the English word. Missed words come back until you know them.">
+  <h1>Vocabulary Trainer</h1>
+  <p>Read the definition and type the word. Missed words come back.</p>
+  <LevelTabs base="/tools/vocabulary" current={level} all />
+  {words.length === 0 && <p>No words at this level yet.</p>}
+  {words.length > 0 && (
+    <div class="panel" id="trainer">
+      <ul hidden>{words.map((w) => <li data-term={w.term} data-meaning={w.meaning}></li>)}</ul>
+      <p class="hint" data-progress></p>
+      <h2 data-meaning-box></h2>
+      <form><input name="answer" autocomplete="off" autocapitalize="off" placeholder="English word" /><button>Answer</button></form>
+      <p data-feedback aria-live="polite"></p>
+    </div>
+  )}
+  <noscript><p class="panel">The trainer needs JavaScript.</p></noscript>
+  <script is:inline src="/js/tools.js" defer></script>
+</Base>

@@ -1,0 +1,45 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LEVELS } from '../../lib/data';
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+---
+<Base title="Word Review" description="Review English words with spaced repetition. Your list stays in your own browser, no account needed.">
+  <h1>Word Review</h1>
+  <p class="hint" id="counts" aria-live="polite"></p>
+
+  <div class="panel narrow review" id="card" hidden>
+    <small id="level"></small>
+    <h2 id="term"></h2>
+    <p><em id="phonetic"></em> <button type="button" class="speak" id="say">🔊 Pronounce</button></p>
+    <p class="hint">Say the meaning to yourself, then check.</p>
+    <button type="button" id="show">Show answer</button>
+    <div id="answer" hidden>
+      <p><strong id="meaning"></strong></p>
+      <p id="pos"></p>
+      <p><em id="example"></em></p>
+      <div class="controls">
+        <button type="button" class="forgot" data-grade="FORGOT">Forgot · again today</button>
+        <button type="button" class="ghost" data-grade="HARD" id="hard">Hard</button>
+        <button type="button" data-grade="GOOD" id="good">Good</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="empty" hidden>
+    <h2 id="empty-title"></h2>
+    <p id="next-due"></p>
+  </div>
+
+  <div class="panel" id="add">
+    <h2>Add 10 new words</h2>
+    <div class="filters">
+      <select id="add-level" aria-label="Level"><option value="">Any level</option>{LEVELS.map((l) => <option value={l}>{l}</option>)}</select>
+      <button type="button" id="add-button">Add words</button>
+    </div>
+    <p class="hint" id="add-note">You can also choose words one by one on the <a href="/vocabulary">Vocabulary</a> page.</p>
+  </div>
+  <p class="hint">Your list is saved in this browser only. It is not shared, and clearing your browser data removes it.</p>
+  <noscript><p class="panel">Word Review needs JavaScript.</p></noscript>
+  <script is:inline src="/js/speak.js" defer></script>
+  <script is:inline src="/js/review.js" defer></script>
+</Base>

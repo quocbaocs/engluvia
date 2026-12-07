@@ -1,0 +1,30 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import PostEditor from '../../../components/PostEditor';
+import { LEVELS, POST_TYPES, STATUSES, type Post } from '../../../lib/data';
+import type { Env } from '../../../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const id = Number(Astro.url.searchParams.get('id')) || null;
+const post = id ? await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(id).first<Post>() : null;
+if (id && !post) return Astro.redirect('/admin/posts');
+const v = post ?? ({ title: '', slug: '', type: 'GRAMMAR', level: '', summary: '', body_md: '', image: '', status: 'DRAFT' } as unknown as Post);
+---
+<Admin title={post ? 'Edit post' : 'New post'}>
+  <h1>{post ? 'Edit post' : 'New post'}</h1>
+  <form method="post" action="/api/admin/posts">
+    {post && <input type="hidden" name="id" value={post.id} />}
+    <div class="row">
+      <label>Title <input name="title" required maxlength="200" value={v.title} /></label>
+      <label>Address (slug) <input name="slug" maxlength="100" value={v.slug} placeholder="made from the title" /></label>
+    </div>
+    <div class="row">
+      <label>Type <select name="type">{POST_TYPES.map((t) => <option value={t} selected={t === v.type}>{t}</option>)}</select></label>
+      <label>Level <select name="level"><option value="">None</option>{LEVELS.map((l) => <option value={l} selected={l === v.level}>{l}</option>)}</select></label>
+      <label>Status <select name="status">{STATUSES.map((s) => <option value={s} selected={s === v.status}>{s}</option>)}</select></label>
+    </div>
+    <label>Summary (shown in lists and search results) <input name="summary" maxlength="300" value={v.summary ?? ''} /></label>
+    <label>Cover image address <input name="image" maxlength="300" value={v.image ?? ''} placeholder="/uploads/… or https://…" /></label>
+    <PostEditor client:load initial={v.body_md} />
+    <p><button>Save</button> <a href="/admin/posts">Cancel</a></p>
+  </form>
+</Admin>

@@ -1,0 +1,36 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { LEVELS } from '../../lib/data';
+import type { Env } from '../../lib/env';
+import { KINDS, type Resource } from '../../lib/resources';
+const env = Astro.locals.runtime.env as Env;
+const editId = Number(Astro.url.searchParams.get('edit')) || null;
+const edit = editId ? await env.DB.prepare('SELECT * FROM resources WHERE id = ?').bind(editId).first<Resource>() : null;
+const { results } = await env.DB.prepare('SELECT id, kind, title, level FROM resources ORDER BY kind, level, title').all<Pick<Resource, 'id' | 'kind' | 'title' | 'level'>>();
+const r = edit ?? ({ kind: 'WORKSHEET', title: '', description: '', content_md: '', file_url: '', level: 'A1' } as unknown as Resource);
+const label = (k: string) => KINDS.find((x) => x.kind === k)?.label ?? k;
+---
+<Admin title="Resources">
+  <h1>Learning resources</h1>
+  <p class="hint">Only upload documents and books you have the right to share.</p>
+  <form class="panel" method="post" action="/api/admin/resources" enctype="multipart/form-data">
+    {edit && <input type="hidden" name="id" value={edit.id} />}
+    <div class="row">
+      <label>Type <select name="kind">{KINDS.map((k) => <option value={k.kind} selected={k.kind === r.kind}>{k.label}</option>)}</select></label>
+      <label>Level <select name="level">{LEVELS.map((l) => <option value={l} selected={l === r.level}>{l}</option>)}</select></label>
+    </div>
+    <label>Title <input name="title" required maxlength="200" value={r.title} /></label>
+    <label>Description <input name="description" maxlength="500" value={r.description ?? ''} /></label>
+    <label>Content (Markdown) <textarea name="content" rows="8" maxlength="50000">{r.content_md ?? ''}</textarea></label>
+    <label>Document link (a https link or an /uploads path) <input name="file_url" maxlength="300" value={r.file_url ?? ''} /></label>
+    <label>Or upload a PDF (up to 10 MB) <input type="file" name="pdf" accept="application/pdf" /></label>
+    <button>{edit ? 'Update' : 'Add'}</button> {edit && <a href="/admin/resources">Cancel</a>}
+  </form>
+  <table>
+    <thead><tr><th>Title</th><th>Type</th><th>Level</th><th></th></tr></thead>
+    <tbody>{results.map((x) => (
+      <tr><td><a href={`/admin/resources?edit=${x.id}`}>{x.title}</a></td><td>{label(x.kind)}</td><td>{x.level}</td>
+        <td><form method="post" action="/api/admin/resources"><input type="hidden" name="id" value={x.id} /><input type="hidden" name="action" value="delete" /><button class="danger">Delete</button></form></td></tr>
+    ))}</tbody>
+  </table>
+</Admin>

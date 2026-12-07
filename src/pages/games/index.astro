@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro';
+import { WORD_GAMES } from '../../lib/games';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
+---
+<Base title="English Word Games" description="Short English games for vocabulary, spelling, listening and grammar: Word Rain, Crossword, Balloon Pop, Grammar Detective and more.">
+  <link slot="head" rel="stylesheet" href="/css/games.css" />
+  <h1>🎮 Word Games</h1>
+  <p class="hint">Short games for vocabulary, spelling, listening and grammar. Pick one and a level.</p>
+  <div class="game-list">
+    {WORD_GAMES.map((g) => (
+      <a class="card game-card" href={`/games/${g.kind}`}>
+        <span class="big" aria-hidden="true">{g.icon}</span>
+        <h2>{g.title}</h2>
+        <small>{g.skill}</small>
+        <p>{g.rules}</p>
+      </a>
+    ))}
+    <a class="card game-card" href="/game">
+      <span class="big" aria-hidden="true">🐢</span>
+      <h2>Turtle Race</h2>
+      <small>Grammar and vocabulary</small>
+      <p>Answer quiz questions against the clock and move your turtle to the flag.</p>
+    </a>
+  </div>
+</Base>

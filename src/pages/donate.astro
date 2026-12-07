@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { image, paypal } from '../lib/donate';
+import type { Env } from '../lib/env';
+const env = Astro.locals.runtime.env as Env;
+const link = paypal(env.DONATE_PAYPAL);
+const qr = image(env.DONATE_QR);
+if (!link && !qr) return new Response('Not found', { status: 404 });
+---
+<Base title="Support Engluvia" description="Help keep Engluvia free with a small donation.">
+  <h1>Support Engluvia</h1>
+  <p>Engluvia is free to use. If it helps you, a small donation keeps it running and growing. Donations are optional and go directly to the site owner. This site never sees your payment details.</p>
+  {link && <p><a class="btn" href={link} target="_blank" rel="noopener noreferrer">Donate with PayPal</a></p>}
+  {qr && <p><img src={qr} alt="QR code for donations" width="240" height="240" /></p>}
+  <p>Thank you!</p>
+</Base>

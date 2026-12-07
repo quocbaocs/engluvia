@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LEVELS, SECTIONS, asLevel, publishedPosts } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const section = SECTIONS.find((s) => s.slug === Astro.params.section);
+if (!section) return new Response('Not found', { status: 404 });
+const level = asLevel(Astro.url.searchParams.get('level'));
+const posts = await publishedPosts(Astro.locals.runtime.env as Env, section.type, level);
+const base = `/learn/${section.slug}`;
+---
+<Base title={section.title} description={`${section.title} lessons for learners of English, from A1 to C2.`}>
+  <h1>{section.title}</h1>
+  <nav class="tabs" aria-label="Level">
+    <a href={base} aria-current={level ? undefined : 'page'}>All</a>
+    {LEVELS.map((l) => <a href={`${base}?level=${l}`} aria-current={level === l ? 'page' : undefined}>{l}</a>)}
+  </nav>
+  {posts.length === 0 && <p>No lessons here yet.</p>}
+  <div class="grid">
+    {posts.map((p) => (
+      <a class="card" href={`/post/${p.slug}`}>
+        <h2>{p.title}</h2>
+        <p>{p.level && <span class="badge">{p.level}</span>} {p.summary}</p>
+      </a>
+    ))}
+  </div>
+</Base>

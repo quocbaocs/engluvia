@@ -1,0 +1,19 @@
+---
+import Base from '../../layouts/Base.astro';
+import LevelTabs from '../../components/LevelTabs.astro';
+import { asLevel, type Dialogue } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const level = asLevel(Astro.url.searchParams.get('level')) ?? 'A2';
+const { results } = await (Astro.locals.runtime.env as Env).DB.prepare('SELECT id, title, level FROM dialogues WHERE level = ? ORDER BY title')
+  .bind(level).all<Pick<Dialogue, 'id' | 'title' | 'level'>>();
+---
+<Base title="English Dialogues" description="Short English dialogues to read and listen to with male and female voices, with a word table for each one.">
+  <h1>Dialogues</h1>
+  <LevelTabs base="/dialogues" current={level} />
+  {results.length === 0 && <p>No dialogues at this level yet.</p>}
+  <div class="grid">
+    {results.map((d) => <a class="card" href={`/dialogues/${d.id}`}><small>{d.level}</small><h3>{d.title}</h3></a>)}
+  </div>
+</Base>

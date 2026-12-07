@@ -1,0 +1,28 @@
+---
+import Base from '../../layouts/Base.astro';
+import LevelTabs from '../../components/LevelTabs.astro';
+import { asLevel, randomSentences } from '../../lib/data';
+import type { Env } from '../../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+const level = asLevel(Astro.url.searchParams.get('level')) ?? 'A1';
+const sentences = await randomSentences(Astro.locals.runtime.env as Env, level, 10);
+---
+<Base title="Sentence Builder" description="Tap the words in the right order to build an English sentence.">
+  <h1>Sentence Builder</h1>
+  <p>Tap the words in the right order to build the sentence.</p>
+  <LevelTabs base="/tools/sentence-builder" current={level} />
+  {sentences.length === 0 && <p>No sentences at this level yet.</p>}
+  {sentences.length > 0 && (
+    <div class="panel" id="builder">
+      <ul hidden>{sentences.map((s) => <li data-text={s.text}></li>)}</ul>
+      <div class="answer" data-answer></div>
+      <div data-bank></div>
+      <p data-feedback aria-live="polite"></p>
+      <button type="button" data-check>Check</button>
+      <button type="button" class="ghost" data-next>Another sentence</button>
+    </div>
+  )}
+  <noscript><p class="panel">The builder needs JavaScript.</p></noscript>
+  <script is:inline src="/js/tools.js" defer></script>
+</Base>

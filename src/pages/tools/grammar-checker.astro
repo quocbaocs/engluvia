@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+import type { Env } from '../../lib/env';
+Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
+const env = Astro.locals.runtime.env as Env;
+const enabled = env.GRAMMAR_URL !== '';
+---
+<Base title="Grammar Checker" description="Check a short English text for grammar and spelling mistakes and see suggestions.">
+  <h1>Grammar Checker</h1>
+  {!enabled && <p>This tool is turned off.</p>}
+  {enabled && (
+    <div>
+      <p class="hint">Your text is sent to <a href="https://languagetool.org" target="_blank" rel="noopener">LanguageTool</a>
+        for checking (<a href="https://languagetool.org/legal/privacy" target="_blank" rel="noopener">privacy policy</a>).
+        Do not enter private information.</p>
+      <form class="panel" id="checker" action="/api/grammar" method="post">
+        <textarea name="text" rows="7" maxlength="1500" required placeholder="I has two cat." style="min-height:140px;font-family:inherit"></textarea>
+        <p><button>Check</button></p>
+      </form>
+      <div id="checker-result" aria-live="polite"></div>
+    </div>
+  )}
+  <noscript><p class="panel">The checker needs JavaScript.</p></noscript>
+  <script is:inline src="/js/tools.js" defer></script>
+</Base>

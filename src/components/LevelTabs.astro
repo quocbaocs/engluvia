@@ -1,0 +1,9 @@
+---
+import { LEVELS } from '../lib/data';
+interface Props { base: string; current: string | null; all?: boolean }
+const { base, current, all = false } = Astro.props;
+---
+<nav class="tabs" aria-label="Level">
+  {all && <a href={base} aria-current={current ? undefined : 'page'}>All</a>}
+  {LEVELS.map((l) => <a href={`${base}?level=${l}`} aria-current={current === l ? 'page' : undefined}>{l}</a>)}
+</nav>

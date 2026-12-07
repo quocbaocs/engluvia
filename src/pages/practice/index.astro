@@ -1,0 +1,15 @@
+---
+import Base from '../../layouts/Base.astro';
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const items = [
+  { title: 'English Level Test', text: 'Estimate your level (A1 to C2) with 18 questions.', href: '/practice/level-test' },
+  { title: 'Daily Exercises', text: 'A new set of 5 questions and 5 words every day.', href: '/practice/daily' },
+  { title: 'IELTS Practice', text: 'Original practice questions and timed mock tests.', href: '/practice/ielts' },
+  { title: 'TOEFL Practice', text: 'Original practice questions and timed mock tests.', href: '/practice/toefl' },
+  { title: 'Word Review', text: 'Spaced repetition: words come back just before you forget them.', href: '/review' },
+];
+---
+<Base title="Tests and Exercises" description="English level test, daily exercises, IELTS and TOEFL practice and word review.">
+  <h1>Tests and exercises</h1>
+  <div class="grid">{items.map((i) => <a class="card" href={i.href}><h3>{i.title}</h3><p>{i.text}</p></a>)}</div>
+</Base>

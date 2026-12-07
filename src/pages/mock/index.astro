@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import type { Env } from '../../lib/env';
+import type { MockTest } from '../../lib/mock';
+
+Astro.response.headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+const { results } = await (Astro.locals.runtime.env as Env).DB.prepare('SELECT * FROM mock_tests WHERE published = 1 ORDER BY exam, title').all<MockTest>();
+---
+<Base title="IELTS and TOEFL Mock Tests" description="Timed IELTS and TOEFL practice tests with Listening, Reading, Writing and recorded Speaking.">
+  <h1>Mock tests</h1>
+  <p>Timed practice tests. Each section has its own clock, answers are saved as you type, and Speaking answers are recorded in your browser.</p>
+  {results.length === 0 && <p>No tests are published yet.</p>}
+  <div class="grid">
+    {results.map((t) => <a class="card" href={`/mock/${t.id}`}><small>{t.exam}</small><h3>{t.title}</h3><p>{t.description}</p></a>)}
+  </div>
+</Base>

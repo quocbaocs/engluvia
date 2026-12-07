@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
+const tools = [
+  { href: '/tools/vocabulary', icon: '📖', title: 'Vocabulary Trainer', text: 'Read the definition and type the word. Missed words come back.' },
+  { href: '/tools/grammar-checker', icon: '✅', title: 'Grammar Checker', text: 'Paste a short text and see mistakes with suggestions.' },
+  { href: '/quiz', icon: '❓', title: 'English Quiz', text: 'Ten multiple-choice questions at your level, with explanations.' },
+  { href: '/tools/sentence-builder', icon: '🧩', title: 'Sentence Builder', text: 'Tap the words in the right order to build the sentence.' },
+  { href: '/tools/pronunciation', icon: '🎤', title: 'Pronunciation Practice', text: 'Listen, repeat into your microphone and get a match score.' },
+  { href: '/games', icon: '🎮', title: 'Word Games', text: 'Short games for vocabulary, spelling, listening and grammar.' },
+];
+---
+<Base title="Practice Tools" description="Free English practice tools: vocabulary trainer, grammar checker, quiz, sentence builder and pronunciation practice.">
+  <h1>Practice Tools</h1>
+  <div class="grid">
+    {tools.map((t) => <a class="card" href={t.href}><h2>{t.icon} {t.title}</h2><p>{t.text}</p></a>)}
+  </div>
+</Base>
